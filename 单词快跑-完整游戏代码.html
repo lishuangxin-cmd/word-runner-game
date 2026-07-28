@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>单词快跑</title>
+<style>
+  :root{
+    --panel:#ffffffee;
+    --text:#263238;
+    --accent:#ff8a3d;
+    --accent2:#4caf50;
+    --danger:#ef5350;
+    --road:#6d6f78;
+    --road-line:#fff59d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Microsoft YaHei", system-ui, sans-serif;
+    color:var(--text);
+    background:linear-gradient(#b9ecff 0 58%,#8bd17e 58% 100%);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  .game-shell{max-width:1200px;margin:0 auto;padding:14px}
+  .topbar{
+    display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:10px;
+    background:var(--panel);border:3px solid #fff;border-radius:22px;
+    padding:12px;box-shadow:0 10px 28px #0002;
+  }
+  .stat{background:#fff;border-radius:16px;padding:10px 12px;text-align:center;font-weight:800;box-shadow:inset 0 -3px 0 #00000010}
+  .stat strong{display:block;font-size:1.45rem;color:#ff7043}
+  .main-grid{display:grid;grid-template-columns:1fr 320px;gap:14px;margin-top:14px}
+  .stage-wrap{background:#fff;border-radius:24px;padding:10px;box-shadow:0 10px 28px #0002;overflow:hidden}
+  .stage{
+    position:relative;height:500px;border-radius:18px;overflow:hidden;
+    background:linear-gradient(#90caf9 0 58%,#8bc34a 58% 70%,#6d6f78 70% 100%);
+  }
+  .sky-deco,.ground-deco,.road-pattern{position:absolute;inset:0;pointer-events:none}
+  .sky-deco{background-size:700px 100%;animation:scrollSky 12s linear infinite}
+  .ground-deco{top:52%;height:22%;background-size:520px 100%;animation:scrollGround 6s linear infinite}
+  .road-pattern{top:70%;background:
+      repeating-linear-gradient(90deg,transparent 0 90px,var(--road-line) 90px 145px,transparent 145px 235px);
+      background-position-y:65%;background-size:auto 10px;background-repeat:repeat-x;
+      animation:scrollRoad 2.4s linear infinite}
+  @keyframes scrollSky{to{background-position-x:-700px}}
+  @keyframes scrollGround{to{background-position-x:-520px}}
+  @keyframes scrollRoad{to{background-position-x:-235px}}
+  .mountains{position:absolute;left:0;right:0;bottom:150px;height:180px;opacity:.8;background:
+    linear-gradient(135deg,transparent 50%,#7cb342 51%) 0 40px/220px 140px repeat-x,
+    linear-gradient(45deg,transparent 50%,#689f38 51%) 110px 30px/260px 150px repeat-x;animation:scrollGround 10s linear infinite}
+  .finish{position:absolute;right:45px;bottom:88px;width:70px;height:145px;display:none}
+  .finish .pole{position:absolute;left:8px;top:0;width:7px;height:145px;background:#eceff1;border:2px solid #546e7a;border-radius:5px}
+  .finish .flag{position:absolute;left:15px;top:10px;width:54px;height:42px;background:repeating-conic-gradient(#fff 0 25%,#263238 0 50%) 0 0/22px 22px;border:2px solid #263238;clip-path:polygon(0 0,100% 0,82% 50%,100% 100%,0 100%)}
+  .finish .label{position:absolute;left:-10px;bottom:-8px;background:#fff176;border:3px solid #f57f17;border-radius:12px;padding:4px 8px;font-weight:900;white-space:nowrap}
+  .character{position:absolute;bottom:74px;width:92px;height:128px;transition:left .25s ease;transform-origin:center bottom;filter:drop-shadow(0 8px 5px #0003)}
+  .character.runner{left:28%}
+  .character.chaser{left:7%;transform:scaleX(-1)}
+  .running{animation:bob .36s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(-7px) rotate(-1deg)}}
+  .chaser.running{animation:chaseBob .34s ease-in-out infinite alternate}
+  @keyframes chaseBob{to{transform:scaleX(-1) translateY(-6px) rotate(1deg)}}
+  .character svg{width:100%;height:100%;overflow:visible}
+  .speed-burst{position:absolute;bottom:110px;left:21%;font-size:34px;opacity:0;transition:.2s}
+  .speed-burst.show{opacity:1;transform:translateX(-20px)}
+  .word-card{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:#fff;border:4px solid #ffb74d;border-radius:22px;padding:14px 28px;text-align:center;min-width:260px;box-shadow:0 8px 18px #0002}
+  .word-card .label{font-size:.9rem;color:#78909c}
+  .word-card .word{font-size:2.2rem;font-weight:900;color:#ef6c00;letter-spacing:1px}
+  .hint{min-height:26px;color:#1976d2;font-weight:800;margin-top:3px}
+  .answer-panel{margin-top:10px;display:grid;grid-template-columns:1fr auto auto;gap:8px}
+  .answer-panel input{padding:13px 16px;border:3px solid #b0bec5;border-radius:14px;outline:none;font-size:1.1rem}
+  .answer-panel input:focus{border-color:#42a5f5}
+  .btn{border:none;border-radius:14px;padding:12px 16px;font-weight:900;color:white;box-shadow:0 5px 0 #0002;transition:.12s}
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #0002}
+  .btn-start{background:#43a047}
+  .btn-submit{background:#fb8c00}
+  .btn-hint{background:#42a5f5}
+  .btn-next{background:#7e57c2}
+  .btn:disabled{filter:grayscale(1);opacity:.55;cursor:not-allowed}
+  .message{min-height:34px;margin-top:8px;text-align:center;font-weight:900;font-size:1.05rem}
+  .side{display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--panel);border-radius:22px;padding:14px;box-shadow:0 10px 28px #0002}
+  .panel h2{margin:0 0 10px;font-size:1.15rem}
+  .progress-track{height:18px;background:#eceff1;border-radius:999px;overflow:hidden;border:2px solid #cfd8dc}
+  .progress-bar{height:100%;width:0;background:linear-gradient(90deg,#66bb6a,#ffee58,#ff7043);transition:width .25s}
+  .distance-text{font-size:.9rem;margin-top:6px;color:#546e7a}
+  .skins{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-height:360px;overflow:auto;padding-right:3px}
+  .skin-card{position:relative;background:#fff;border:3px solid transparent;border-radius:16px;padding:6px;text-align:center;min-height:118px;transition:.15s;overflow:hidden}
+  .skin-card:hover{transform:translateY(-2px)}
+  .skin-card.selected{border-color:#ff9800;background:#fff8e1}
+  .skin-preview{height:72px;display:flex;align-items:center;justify-content:center}
+  .skin-preview svg{height:72px;width:58px}
+  .skin-name{font-size:.82rem;font-weight:800}
+  .skin-price{font-size:.72rem;color:#ef6c00;font-weight:900}
+  .lock-mask{position:absolute;inset:0;background:rgba(70,78,86,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;font-weight:900;backdrop-filter:grayscale(1)}
+  .lock-mask .lock{font-size:2rem;filter:drop-shadow(0 2px 1px #0005)}
+  .lock-mask .cost{font-size:.75rem;background:#0008;border-radius:8px;padding:3px 6px}
+  .locked .skin-preview{filter:grayscale(1)}
+  .escape-overlay,.result-overlay{position:absolute;inset:0;background:#263238dd;display:none;align-items:center;justify-content:center;z-index:20;padding:18px}
+  .modal{background:white;border-radius:24px;padding:22px;max-width:560px;width:100%;text-align:center;border:5px solid #ffcc80;box-shadow:0 18px 50px #0005}
+  .modal h2{margin-top:0}
+  .escape-list{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;align-items:center;text-align:left;margin:14px 0}
+  .escape-list input{padding:10px;border:2px solid #b0bec5;border-radius:10px}
+  .feedback-good{color:#2e7d32}.feedback-bad{color:#c62828}
+  @media(max-width:900px){
+    .main-grid{grid-template-columns:1fr}
+    .topbar{grid-template-columns:repeat(2,1fr)}
+    .stage{height:460px}
+    .side{display:grid;grid-template-columns:1fr 1fr}
+  }
+  @media(max-width:620px){
+    .game-shell{padding:7px}.stage{height:430px}.side{display:block}.panel{margin-top:10px}
+    .answer-panel{grid-template-columns:1fr 1fr}.answer-panel input{grid-column:1/-1}.skins{grid-template-columns:repeat(3,1fr)}
+    .word-card{min-width:220px;padding:10px 18px}.word-card .word{font-size:1.7rem}
+  }
+</style>
+</head>
+<body>
+<div class="game-shell">
+  <div class="topbar">
+    <div class="stat">局数<strong id="roundStat">1</strong></div>
+    <div class="stat">奖杯<strong id="trophyStat">0</strong></div>
+    <div class="stat">剩余时间<strong id="timeStat">120</strong></div>
+    <div class="stat">答对数量<strong id="correctStat">0 / 5</strong></div>
+    <div class="stat">速度<strong id="speedStat">4</strong></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="sky-deco" id="skyDeco"></div>
+        <div class="mountains"></div>
+        <div class="ground-deco" id="groundDeco"></div>
+        <div class="road-pattern"></div>
+        <div class="finish" id="finish"><div class="pole"></div><div class="flag"></div><div class="label">终点</div></div>
+        <div class="word-card">
+          <div class="label">请写出中文意思</div>
+          <div class="word" id="wordText">准备开始</div>
+          <div class="hint" id="hintText"></div>
+        </div>
+        <div class="speed-burst" id="speedBurst">💨</div>
+        <div class="character runner" id="runner"></div>
+        <div class="character chaser" id="chaser"></div>
+
+        <div class="escape-overlay" id="escapeOverlay">
+          <div class="modal">
+            <h2>被追上了！完成逃脱挑战</h2>
+            <p>请按顺序写出下面 5 个单词的中文意思。</p>
+            <div class="escape-list" id="escapeList"></div>
+            <button class="btn btn-submit" id="escapeSubmit">提交逃脱答案</button>
+          </div>
+        </div>
+
+        <div class="result-overlay" id="resultOverlay">
+          <div class="modal">
+            <h2 id="resultTitle">本局结束</h2>
+            <p id="resultText"></p>
+            <button class="btn btn-next" id="nextRoundBtn">进入下一局</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="answer-panel">
+        <input id="answerInput" placeholder="输入中文意思，例如：苹果" autocomplete="off" disabled />
+        <button class="btn btn-start" id="startBtn">开始跑</button>
+        <button class="btn btn-submit" id="submitBtn" disabled>提交答案／加速</button>
+      </div>
+      <div style="display:flex;justify-content:center;margin-top:8px">
+        <button class="btn btn-hint" id="hintBtn" disabled>中文提示</button>
+      </div>
+      <div class="message" id="message">点击“开始跑”开始第 1 局。</div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <h2>赛道进度</h2>
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="distance-text" id="distanceText">距离终点还很远，加油！</div>
+      </div>
+      <div class="panel">
+        <h2>角色皮肤</h2>
+        <div style="font-size:.82rem;color:#607d8b;margin-bottom:8px">5 个奖杯可永久解锁一个皮肤。</div>
+        <div class="skins" id="skins"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const WORDS = [
+  {en:'apple', zh:['苹果']},{en:'book', zh:['书','书本']},{en:'cat', zh:['猫','小猫']},{en:'dog', zh:['狗','小狗']},
+  {en:'school', zh:['学校']},{en:'teacher', zh:['老师','教师']},{en:'student', zh:['学生']},{en:'friend', zh:['朋友']},
+  {en:'family', zh:['家庭','家人']},{en:'mother', zh:['妈妈','母亲']},{en:'father', zh:['爸爸','父亲']},{en:'brother', zh:['兄弟','哥哥','弟弟']},
+  {en:'sister', zh:['姐妹','姐姐','妹妹']},{en:'water', zh:['水']},{en:'milk', zh:['牛奶']},{en:'bread', zh:['面包']},
+  {en:'rice', zh:['米饭','大米']},{en:'chicken', zh:['鸡肉','鸡']},{en:'fish', zh:['鱼','鱼肉']},{en:'happy', zh:['开心','高兴']},
+  {en:'strong', zh:['强壮的','强壮']},{en:'quiet', zh:['安静的','安静']},{en:'window', zh:['窗户']},{en:'door', zh:['门']},
+  {en:'classroom', zh:['教室']},{en:'computer', zh:['电脑','计算机']},{en:'picture', zh:['图片','图画']},{en:'light', zh:['灯','灯光','轻的']},
+  {en:'floor', zh:['地板','楼层']},{en:'wall', zh:['墙','墙壁']},{en:'near', zh:['附近','在附近']},{en:'under', zh:['在下面','下面']},
+  {en:'vegetable', zh:['蔬菜']},{en:'noodles', zh:['面条']},{en:'beef', zh:['牛肉']},{en:'soup', zh:['汤']},
+  {en:'study', zh:['学习']},{en:'play', zh:['玩','玩耍']},{en:'run', zh:['跑','跑步']},{en:'jump', zh:['跳','跳跃']}
+];
+
+const SKINS = [
+  ['stick','火柴人'],['cat','小猫'],['dog','小狗'],['bear','小熊'],['rabbit','兔子'],['fox','狐狸'],['panda','熊猫'],['frog','青蛙'],['lion','狮子'],['pig','小猪'],['cow','小牛'],['koala','考拉'],
+  ['monkey','猴子'],['unicorn','独角兽'],['dragon','小龙'],['alien','外星人'],['robot','机器人'],['ghost','幽灵'],['ninja','忍者'],['dino','恐龙'],['octopus','章鱼'],['shark','鲨鱼'],['sloth','树懒'],['flamingo','火烈鸟'],['bee','蜜蜂'],['crab','螃蟹'],['penguin','企鹅'],['butterfly','蝴蝶'],['zombie','僵尸'],['pumpkin','南瓜'],['burger','汉堡'],['pizza','披萨'],['rocket','火箭'],['ufo','飞碟']
+].map((x,i)=>({id:x[0],name:x[1],defaultUnlocked:(i===0)}));
+
+const $=id=>document.getElementById(id);
+const state={
+  round:Number(localStorage.getItem('wr_round')||1),
+  trophies:Number(localStorage.getItem('wr_trophies')||0),
+  unlocked:JSON.parse(localStorage.getItem('wr_unlocked')||'[]'),
+  selected:localStorage.getItem('wr_selected')||'stick',
+  running:false,ended:false,time:120,speed:4,chaserSpeed:3.25,correct:0,target:5,
+  progress:0,chaserProgress:0,questions:[],current:null,timer:null,loop:null
+};
+// FINAL SKIN RULE:
+// Only stickman is free. Every other skin requires 5 trophies.
+state.unlocked = ['stick'];
+localStorage.setItem('wr_unlocked', JSON.stringify(state.unlocked));
+
+if(state.selected !== 'stick'){
+  state.selected = 'stick';
+  localStorage.setItem('wr_selected','stick');
+}
+
+SKINS.forEach((skin,index)=>{
+  skin.defaultUnlocked = (index===0);
+  skin.cost = (index===0 ? 0 : 5);
+});
+
+function save(){
+  localStorage.setItem('wr_round',state.round);localStorage.setItem('wr_trophies',state.trophies);
+  localStorage.setItem('wr_unlocked',JSON.stringify(state.unlocked));localStorage.setItem('wr_selected',state.selected);
+}
+
+function palette(type){
+  const p={
+    stick:['#263238','#fff','#ffcc80'],cat:['#ffb74d','#fff3e0','#ef6c00'],dog:['#a1887f','#efebe9','#5d4037'],bear:['#8d6e63','#d7ccc8','#4e342e'],rabbit:['#f8bbd0','#fff','#ec407a'],fox:['#f57c00','#fff3e0','#5d4037'],panda:['#263238','#fff','#37474f'],frog:['#66bb6a','#c8e6c9','#2e7d32'],lion:['#f9a825','#ffcc80','#8d4e00'],pig:['#f48fb1','#fce4ec','#ad1457'],cow:['#fff','#263238','#ef5350'],koala:['#90a4ae','#eceff1','#455a64'],monkey:['#8d6e63','#ffcc80','#4e342e'],unicorn:['#f8bbd0','#fff','#7e57c2'],dragon:['#66bb6a','#c8e6c9','#e53935'],alien:['#9ccc65','#dcedc8','#558b2f'],robot:['#90a4ae','#eceff1','#455a64'],ghost:['#eceff1','#fff','#78909c'],ninja:['#263238','#37474f','#f44336'],dino:['#43a047','#a5d6a7','#1b5e20'],octopus:['#ab47bc','#e1bee7','#6a1b9a'],shark:['#78909c','#eceff1','#37474f'],sloth:['#8d6e63','#d7ccc8','#5d4037'],flamingo:['#ec407a','#f8bbd0','#ad1457'],bee:['#fdd835','#263238','#fff'],crab:['#ef5350','#ffcdd2','#b71c1c'],penguin:['#263238','#fff','#ffb300'],butterfly:['#7e57c2','#f8bbd0','#26c6da'],zombie:['#8bc34a','#c5e1a5','#455a64'],pumpkin:['#fb8c00','#ffe0b2','#4e342e'],burger:['#f6bf65','#66bb6a','#7b3f00'],pizza:['#ffcc80','#ef5350','#f9a825'],rocket:['#eceff1','#ef5350','#42a5f5'],ufo:['#90a4ae','#80deea','#7e57c2']
+  }; return p[type]||p.stick;
+}
+
+function characterSVG(type, enemy=false){
+  if(type==='stick') return `<svg viewBox="0 0 100 140"><circle cx="50" cy="25" r="17" fill="#ffd7a3" stroke="#263238" stroke-width="4"/><circle cx="44" cy="22" r="2.5"/><circle cx="56" cy="22" r="2.5"/><path d="M44 31 Q50 36 56 31" fill="none" stroke="#263238" stroke-width="3"/><path d="M50 42 L50 88 M50 58 L25 78 M50 58 L78 72 M50 88 L28 125 M50 88 L77 124" fill="none" stroke="${enemy?'#c62828':'#263238'}" stroke-width="7" stroke-linecap="round"/></svg>`;
+  const [main,light,dark]=palette(type);
+  const ears = ['cat','fox'].includes(type)?`<path d="M30 26 L25 3 L43 18 M70 26 L76 3 L58 18" fill="${main}" stroke="${dark}" stroke-width="3"/>`:
+    type==='rabbit'?`<ellipse cx="35" cy="3" rx="10" ry="26" fill="${light}" stroke="${dark}" stroke-width="3"/><ellipse cx="65" cy="3" rx="10" ry="26" fill="${light}" stroke="${dark}" stroke-width="3"/>`:
+    ['bear','panda','koala','monkey'].includes(type)?`<circle cx="28" cy="20" r="12" fill="${main}" stroke="${dark}" stroke-width="3"/><circle cx="72" cy="20" r="12" fill="${main}" stroke="${dark}" stroke-width="3"/>`:
+    type==='lion'?`<circle cx="50" cy="29" r="30" fill="${dark}"/><circle cx="50" cy="29" r="22" fill="${main}"/>`:
+    type==='frog'?`<circle cx="33" cy="13" r="10" fill="${main}" stroke="${dark}" stroke-width="3"/><circle cx="67" cy="13" r="10" fill="${main}" stroke="${dark}" stroke-width="3"/>`:
+    type==='cow'?`<path d="M31 22 Q15 10 19 4 Q36 8 40 20 M69 22 Q85 10 81 4 Q64 8 60 20" fill="${light}" stroke="${dark}" stroke-width="3"/>`:'';
+  if(type==='ghost') return `<svg viewBox="0 0 100 140"><path d="M25 125 V45 Q25 15 50 15 Q75 15 75 45 V125 L65 115 L55 126 L45 115 L35 126 Z" fill="${main}" stroke="${dark}" stroke-width="4"/><circle cx="41" cy="45" r="4"/><circle cx="59" cy="45" r="4"/><ellipse cx="50" cy="62" rx="7" ry="10" fill="#90a4ae"/></svg>`;
+  if(type==='robot') return `<svg viewBox="0 0 100 140"><rect x="28" y="12" width="44" height="38" rx="8" fill="${main}" stroke="${dark}" stroke-width="4"/><line x1="50" y1="12" x2="50" y2="1" stroke="${dark}" stroke-width="4"/><circle cx="50" cy="1" r="4" fill="#ef5350"/><circle cx="40" cy="30" r="5" fill="#42a5f5"/><circle cx="60" cy="30" r="5" fill="#42a5f5"/><rect x="31" y="52" width="38" height="48" rx="6" fill="${light}" stroke="${dark}" stroke-width="4"/><line x1="31" y1="65" x2="12" y2="90" stroke="${dark}" stroke-width="8"/><line x1="69" y1="65" x2="88" y2="88" stroke="${dark}" stroke-width="8"/><line x1="41" y1="100" x2="30" y2="132" stroke="${dark}" stroke-width="9"/><line x1="59" y1="100" x2="72" y2="132" stroke="${dark}" stroke-width="9"/></svg>`;
+  if(['rocket','ufo','burger','pizza','pumpkin','octopus','crab','bee','butterfly','shark','flamingo','penguin','dino','dragon','alien','ninja','zombie','sloth','unicorn'].includes(type)) return noveltySVG(type,main,light,dark);
+  return `<svg viewBox="0 0 100 140">${ears}<circle cx="50" cy="31" r="24" fill="${main}" stroke="${dark}" stroke-width="4"/><ellipse cx="50" cy="37" rx="14" ry="10" fill="${light}"/><circle cx="42" cy="27" r="3"/><circle cx="58" cy="27" r="3"/><path d="M46 41 Q50 45 54 41" fill="none" stroke="${dark}" stroke-width="2.5"/><ellipse cx="50" cy="82" rx="24" ry="30" fill="${main}" stroke="${dark}" stroke-width="4"/><line x1="31" y1="69" x2="14" y2="98" stroke="${main}" stroke-width="12" stroke-linecap="round"/><line x1="69" y1="69" x2="88" y2="94" stroke="${main}" stroke-width="12" stroke-linecap="round"/><line x1="40" y1="108" x2="28" y2="134" stroke="${main}" stroke-width="13" stroke-linecap="round"/><line x1="60" y1="108" x2="74" y2="134" stroke="${main}" stroke-width="13" stroke-linecap="round"/></svg>`;
+}
+
+function noveltySVG(type,m,l,d){
+  const map={
+    monkey:`<circle cx="50" cy="31" r="24" fill="${m}" stroke="${d}" stroke-width="4"/><ellipse cx="50" cy="35" rx="16" ry="13" fill="${l}"/><circle cx="42" cy="28" r="3"/><circle cx="58" cy="28" r="3"/><ellipse cx="50" cy="83" rx="24" ry="30" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M73 91 Q97 95 83 119" fill="none" stroke="${m}" stroke-width="8"/><line x1="32" y1="70" x2="12" y2="98" stroke="${m}" stroke-width="12"/><line x1="68" y1="70" x2="87" y2="96" stroke="${m}" stroke-width="12"/><line x1="41" y1="109" x2="29" y2="134" stroke="${m}" stroke-width="12"/><line x1="59" y1="109" x2="73" y2="134" stroke="${m}" stroke-width="12"/>`,
+    unicorn:`<path d="M50 1 L58 24 L42 24 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="3"/><path d="M28 26 L20 8 L40 20 M72 26 L80 8 L60 20" fill="${m}" stroke="${d}" stroke-width="3"/><circle cx="50" cy="33" r="24" fill="${l}" stroke="${d}" stroke-width="4"/><circle cx="42" cy="31" r="3"/><circle cx="58" cy="31" r="3"/><ellipse cx="50" cy="83" rx="23" ry="31" fill="${l}" stroke="${d}" stroke-width="4"/><path d="M30 70 Q8 87 20 108 M70 70 Q92 87 80 105" stroke="${m}" stroke-width="11" fill="none"/><line x1="40" y1="109" x2="28" y2="135" stroke="${l}" stroke-width="13"/><line x1="60" y1="109" x2="74" y2="135" stroke="${l}" stroke-width="13"/><path d="M72 83 Q94 83 88 111" stroke="#7e57c2" stroke-width="8" fill="none"/>`,
+    dragon:`<path d="M29 30 L19 8 L40 21 M71 30 L81 8 L60 21" fill="${m}" stroke="${d}" stroke-width="3"/><circle cx="50" cy="34" r="23" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="42" cy="31" r="3"/><circle cx="58" cy="31" r="3"/><ellipse cx="50" cy="84" rx="23" ry="31" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M28 70 L5 55 L17 91 Z M72 70 L95 55 L83 91 Z" fill="#ef5350" stroke="${d}" stroke-width="3"/><line x1="40" y1="110" x2="28" y2="135" stroke="${m}" stroke-width="13"/><line x1="60" y1="110" x2="74" y2="135" stroke="${m}" stroke-width="13"/>`,
+    alien:`<ellipse cx="50" cy="30" rx="27" ry="24" fill="${m}" stroke="${d}" stroke-width="4"/><ellipse cx="39" cy="29" rx="7" ry="10" fill="#263238"/><ellipse cx="61" cy="29" rx="7" ry="10" fill="#263238"/><ellipse cx="50" cy="83" rx="22" ry="31" fill="${m}" stroke="${d}" stroke-width="4"/><line x1="30" y1="67" x2="10" y2="100" stroke="${m}" stroke-width="10"/><line x1="70" y1="67" x2="90" y2="100" stroke="${m}" stroke-width="10"/><line x1="41" y1="109" x2="31" y2="135" stroke="${m}" stroke-width="11"/><line x1="59" y1="109" x2="70" y2="135" stroke="${m}" stroke-width="11"/>`,
+    ninja:`<circle cx="50" cy="31" r="24" fill="${m}" stroke="${d}" stroke-width="4"/><rect x="28" y="23" width="44" height="15" rx="7" fill="#37474f"/><circle cx="42" cy="30" r="3" fill="#fff"/><circle cx="58" cy="30" r="3" fill="#fff"/><ellipse cx="50" cy="83" rx="23" ry="31" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M74 35 L95 20" stroke="#ef5350" stroke-width="7"/><line x1="31" y1="70" x2="12" y2="97" stroke="${m}" stroke-width="12"/><line x1="69" y1="70" x2="88" y2="95" stroke="${m}" stroke-width="12"/><line x1="40" y1="109" x2="28" y2="135" stroke="${m}" stroke-width="13"/><line x1="60" y1="109" x2="74" y2="135" stroke="${m}" stroke-width="13"/>`,
+    dino:`<circle cx="50" cy="30" r="24" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M44 7 L50 0 L56 7 M63 11 L70 5 L72 15" stroke="#ffeb3b" stroke-width="5"/><circle cx="42" cy="27" r="3"/><circle cx="58" cy="27" r="3"/><ellipse cx="50" cy="83" rx="26" ry="33" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M74 84 Q98 80 92 105" fill="none" stroke="${m}" stroke-width="13"/><line x1="34" y1="111" x2="25" y2="135" stroke="${m}" stroke-width="15"/><line x1="63" y1="111" x2="77" y2="135" stroke="${m}" stroke-width="15"/>`,
+    octopus:`<circle cx="50" cy="44" r="30" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="40" cy="40" r="4"/><circle cx="60" cy="40" r="4"/><path d="M22 70 Q5 92 18 124 M34 72 Q22 98 31 132 M50 73 Q45 102 49 135 M66 72 Q80 96 68 132 M78 70 Q96 93 84 124" fill="none" stroke="${m}" stroke-width="10" stroke-linecap="round"/>`,
+    shark:`<ellipse cx="51" cy="63" rx="36" ry="43" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M50 20 L64 0 L68 27" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M22 67 L3 54 L12 83 Z M80 67 L97 54 L90 83 Z" fill="${m}"/><circle cx="41" cy="52" r="4"/><circle cx="61" cy="52" r="4"/><path d="M39 72 Q51 82 65 70" fill="white" stroke="${d}" stroke-width="3"/><line x1="40" y1="103" x2="29" y2="134" stroke="${m}" stroke-width="14"/><line x1="62" y1="103" x2="75" y2="134" stroke="${m}" stroke-width="14"/>`,
+    sloth:`<circle cx="50" cy="31" r="24" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M34 23 Q50 12 66 23 Q61 42 50 46 Q39 42 34 23" fill="${l}"/><circle cx="42" cy="29" r="3"/><circle cx="58" cy="29" r="3"/><ellipse cx="50" cy="84" rx="24" ry="31" fill="${m}" stroke="${d}" stroke-width="4"/><line x1="31" y1="69" x2="10" y2="104" stroke="${m}" stroke-width="11"/><line x1="69" y1="69" x2="90" y2="104" stroke="${m}" stroke-width="11"/><line x1="40" y1="110" x2="28" y2="135" stroke="${m}" stroke-width="13"/><line x1="60" y1="110" x2="74" y2="135" stroke="${m}" stroke-width="13"/>`,
+    flamingo:`<circle cx="55" cy="27" r="17" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M65 29 L91 36 L68 43" fill="#263238"/><path d="M50 43 Q34 62 45 81" fill="none" stroke="${m}" stroke-width="10"/><ellipse cx="47" cy="82" rx="25" ry="21" fill="${m}" stroke="${d}" stroke-width="4"/><line x1="43" y1="101" x2="39" y2="136" stroke="${d}" stroke-width="5"/><line x1="56" y1="101" x2="70" y2="135" stroke="${d}" stroke-width="5"/>`,
+    bee:`<circle cx="50" cy="29" r="20" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="42" cy="27" r="3"/><circle cx="58" cy="27" r="3"/><ellipse cx="50" cy="82" rx="24" ry="31" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M29 70 L71 70 M27 84 L73 84 M30 98 L70 98" stroke="${d}" stroke-width="8"/><ellipse cx="20" cy="75" rx="15" ry="22" fill="#e1f5feaa"/><ellipse cx="80" cy="75" rx="15" ry="22" fill="#e1f5feaa"/><line x1="41" y1="110" x2="32" y2="135" stroke="${d}" stroke-width="8"/><line x1="59" y1="110" x2="70" y2="135" stroke="${d}" stroke-width="8"/>`,
+    crab:`<circle cx="50" cy="68" r="31" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="38" cy="37" r="7" fill="white" stroke="${d}" stroke-width="3"/><circle cx="62" cy="37" r="7" fill="white" stroke="${d}" stroke-width="3"/><circle cx="38" cy="37" r="2"/><circle cx="62" cy="37" r="2"/><path d="M22 61 Q3 45 10 30 Q24 34 27 49 M78 61 Q97 45 90 30 Q76 34 73 49" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M25 89 L8 106 M33 96 L18 122 M75 89 L92 106 M67 96 L82 122" stroke="${m}" stroke-width="9"/>`,
+    penguin:`<ellipse cx="50" cy="69" rx="31" ry="50" fill="${m}" stroke="${d}" stroke-width="4"/><ellipse cx="50" cy="77" rx="19" ry="35" fill="${l}"/><circle cx="40" cy="33" r="3" fill="white"/><circle cx="60" cy="33" r="3" fill="white"/><path d="M45 43 L55 43 L50 51 Z" fill="#ffb300"/><path d="M22 64 L4 91 M78 64 L96 91" stroke="${m}" stroke-width="12"/><line x1="40" y1="116" x2="29" y2="135" stroke="#ffb300" stroke-width="11"/><line x1="60" y1="116" x2="73" y2="135" stroke="#ffb300" stroke-width="11"/>`,
+    butterfly:`<circle cx="50" cy="28" r="15" fill="${d}"/><line x1="45" y1="14" x2="37" y2="3" stroke="${d}" stroke-width="3"/><line x1="55" y1="14" x2="63" y2="3" stroke="${d}" stroke-width="3"/><ellipse cx="50" cy="78" rx="12" ry="42" fill="${d}"/><ellipse cx="27" cy="63" rx="24" ry="30" fill="${m}"/><ellipse cx="73" cy="63" rx="24" ry="30" fill="${l}"/><ellipse cx="28" cy="101" rx="20" ry="24" fill="${l}"/><ellipse cx="72" cy="101" rx="20" ry="24" fill="${m}"/>`,
+    zombie:`<rect x="27" y="10" width="46" height="44" rx="12" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="41" cy="30" r="4"/><circle cx="61" cy="27" r="4"/><path d="M40 43 L60 39" stroke="${d}" stroke-width="3"/><rect x="29" y="56" width="42" height="52" rx="8" fill="#607d8b" stroke="${d}" stroke-width="4"/><line x1="30" y1="69" x2="7" y2="90" stroke="${m}" stroke-width="11"/><line x1="70" y1="69" x2="93" y2="83" stroke="${m}" stroke-width="11"/><line x1="41" y1="108" x2="28" y2="136" stroke="${m}" stroke-width="12"/><line x1="59" y1="108" x2="75" y2="136" stroke="${m}" stroke-width="12"/>`,
+    pumpkin:`<circle cx="50" cy="52" r="38" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M50 14 Q48 2 60 0" stroke="#558b2f" stroke-width="8"/><path d="M35 42 L44 35 L43 49 Z M65 42 L56 35 L57 49 Z" fill="${d}"/><path d="M34 62 Q50 78 67 61 Q57 89 34 62" fill="${d}"/><line x1="36" y1="88" x2="25" y2="132" stroke="${m}" stroke-width="13"/><line x1="64" y1="88" x2="77" y2="132" stroke="${m}" stroke-width="13"/>`,
+    burger:`<ellipse cx="50" cy="36" rx="36" ry="21" fill="#f6bf65" stroke="${d}" stroke-width="4"/><rect x="15" y="50" width="70" height="14" rx="7" fill="#66bb6a"/><rect x="15" y="64" width="70" height="18" rx="8" fill="#7b3f00"/><path d="M17 81 L84 81 L72 94 L30 94 Z" fill="#fdd835"/><ellipse cx="50" cy="99" rx="36" ry="18" fill="#f6bf65" stroke="${d}" stroke-width="4"/><line x1="36" y1="112" x2="27" y2="136" stroke="${d}" stroke-width="9"/><line x1="64" y1="112" x2="75" y2="136" stroke="${d}" stroke-width="9"/>`,
+    pizza:`<path d="M50 10 L90 105 Q50 128 10 105 Z" fill="#ffcc80" stroke="${d}" stroke-width="4"/><path d="M18 104 Q50 122 82 104" stroke="#8d6e63" stroke-width="12"/><circle cx="43" cy="58" r="8" fill="#ef5350"/><circle cx="62" cy="82" r="8" fill="#ef5350"/><circle cx="35" cy="91" r="6" fill="#66bb6a"/><line x1="35" y1="115" x2="27" y2="136" stroke="${d}" stroke-width="8"/><line x1="65" y1="115" x2="75" y2="136" stroke="${d}" stroke-width="8"/>`,
+    rocket:`<path d="M50 5 Q78 34 72 95 Q50 113 28 95 Q22 34 50 5" fill="${m}" stroke="${d}" stroke-width="4"/><circle cx="50" cy="49" r="13" fill="#42a5f5" stroke="${d}" stroke-width="4"/><path d="M28 72 L9 100 L31 95 M72 72 L91 100 L69 95" fill="#ef5350" stroke="${d}" stroke-width="4"/><path d="M38 98 L50 136 L62 98" fill="#ffb300" stroke="#f57f17" stroke-width="4"/>`,
+    ufo:`<ellipse cx="50" cy="75" rx="43" ry="25" fill="${m}" stroke="${d}" stroke-width="4"/><path d="M27 68 Q31 24 50 20 Q69 24 73 68" fill="${l}" stroke="${d}" stroke-width="4"/><circle cx="35" cy="81" r="5" fill="#ffeb3b"/><circle cx="50" cy="86" r="5" fill="#ef5350"/><circle cx="65" cy="81" r="5" fill="#66bb6a"/><path d="M27 99 L17 132 M73 99 L83 132" stroke="${d}" stroke-width="8"/>`
+  };
+  return `<svg viewBox="0 0 100 140">${map[type]||map.alien}</svg>`;
+}
+
+function renderCharacters(){
+  $('runner').innerHTML=characterSVG(state.selected,false);
+  $('chaser').innerHTML=characterSVG('ninja',true);
+}
+function renderSkins(){
+  $('skins').innerHTML='';
+  SKINS.forEach(s=>{
+    const unlocked=state.unlocked.includes(s.id);
+    const card=document.createElement('div');
+    card.className='skin-card'+(state.selected===s.id?' selected':'')+(unlocked?'':' locked');
+    card.innerHTML=`<div class="skin-preview">${characterSVG(s.id)}</div><div class="skin-name">${s.name}</div>${unlocked?'':`<div class="lock-mask"><div class="lock">🔒</div><div class="cost">5 个奖杯</div></div>`}`;
+    card.onclick=()=>{
+      if(unlocked){state.selected=s.id;save();renderSkins();renderCharacters();return}
+      if(state.trophies>=5){
+        state.trophies-=5;state.unlocked.push(s.id);state.selected=s.id;save();updateStats();renderSkins();renderCharacters();$('message').textContent=`成功解锁“${s.name}”！`;
+      }else $('message').textContent='奖杯不足，需要 5 个奖杯才能解锁。';
+    };
+    $('skins').appendChild(card);
+  });
+}
+function setBackground(){
+  const index=Math.floor((state.round-1)/10)%4;
+  const skies=[
+    'radial-gradient(circle at 80px 60px,#fff 0 25px,transparent 27px),radial-gradient(circle at 110px 66px,#fff 0 30px,transparent 32px)',
+    'radial-gradient(circle at 90px 55px,#fff7 0 24px,transparent 25px),linear-gradient(#80d8ff,#b3e5fc)',
+    'radial-gradient(circle at 100px 70px,#ffe082 0 32px,transparent 34px),linear-gradient(#ffcc80,#ff8a65)',
+    'radial-gradient(circle at 90px 60px,#fff 0 3px,transparent 4px),radial-gradient(circle at 180px 30px,#fff 0 2px,transparent 3px),linear-gradient(#3949ab,#7e57c2)'
+  ];
+  $('skyDeco').style.backgroundImage=skies[index];
+  $('groundDeco').style.backgroundImage=index===3?'linear-gradient(90deg,#26323855 20%,transparent 20%)':'linear-gradient(90deg,#7cb342 0 20%,#8bc34a 20% 40%,#7cb342 40% 60%,#9ccc65 60% 80%,#7cb342 80%)';
+}
+function updateStats(){
+  $('roundStat').textContent=state.round;$('trophyStat').textContent=state.trophies;$('timeStat').textContent=Math.max(0,Math.ceil(state.time));
+  $('correctStat').textContent=`${state.correct} / ${state.target}`;$('speedStat').textContent=state.speed.toFixed(1).replace('.0','');
+  $('progressBar').style.width=Math.min(100,state.progress)+'%';
+  $('distanceText').textContent=state.progress<35?'距离终点还很远，加油！':state.progress<70?'已经跑过一半啦！':'终点就在前方！';
+  const runnerLeft=28+state.progress*.42;const chaserLeft=7+state.chaserProgress*.42;
+  $('runner').style.left=Math.min(70,runnerLeft)+'%';$('chaser').style.left=Math.min(66,chaserLeft)+'%';
+  $('finish').style.display=state.progress>68?'block':'none';
+}
+function pickQuestion(){
+  const remain=WORDS.filter(w=>!state.questions.includes(w.en));
+  const pool=remain.length?remain:WORDS;
+  state.current=pool[Math.floor(Math.random()*pool.length)];state.questions.push(state.current.en);
+  $('wordText').textContent=state.current.en;$('hintText').textContent='';$('answerInput').value='';$('answerInput').focus();
+}
+function startRound(){
+  if(state.running||state.ended)return;
+  state.running=true;state.ended=false;state.time=120;state.speed=4;state.chaserSpeed=3.25;state.correct=0;state.target=5+Math.floor(Math.random()*4);state.progress=0;state.chaserProgress=0;state.questions=[];
+  $('startBtn').disabled=true;$('submitBtn').disabled=false;$('hintBtn').disabled=false;$('answerInput').disabled=false;
+  $('runner').classList.add('running');$('chaser').classList.add('running');$('message').textContent='快跑！答对单词可以加速。';
+  pickQuestion();updateStats();
+  state.timer=setInterval(()=>{state.time-=1;if(state.time<=0){state.time=0;failRound('时间用完了！')}updateStats()},1000);
+  state.loop=setInterval(()=>{
+    if(!state.running)return;
+    state.progress+=state.speed*0.018;state.chaserProgress+=state.chaserSpeed*0.018;
+    const gap=state.progress-state.chaserProgress;
+    if(gap<-1.4){failRound('追赶者抓到你了！');return}
+    if(state.correct>=state.target && state.progress>=100){winRound();return}
+    updateStats();
+  },80);
+}
+function normalize(s){return s.trim().replace(/[，。！？、\s]/g,'').toLowerCase()}
+function submitAnswer(){
+  if(!state.running||!state.current)return;
+  const ans=normalize($('answerInput').value);if(!ans){$('message').textContent='请先输入中文意思。';return}
+  const ok=state.current.zh.some(z=>normalize(z)===ans||ans.includes(normalize(z)));
+  if(ok){
+    state.correct++;state.speed+=2;state.progress+=5;$('message').innerHTML='<span class="feedback-good">答对了！速度 +2，和追赶者拉开距离！</span>';
+    $('speedBurst').classList.add('show');setTimeout(()=>$('speedBurst').classList.remove('show'),300);
+    if(state.correct>=state.target){state.progress=Math.max(state.progress,78);$('message').innerHTML='<span class="feedback-good">单词任务完成！冲向终点！</span>';}
+  }else{
+    state.speed=Math.max(.8,state.speed-1);$('message').innerHTML=`<span class="feedback-bad">答错了，速度 -1。正确意思：${state.current.zh[0]}</span>`;
+  }
+  updateStats();pickQuestion();
+}
+function stopMotion(){
+  state.running=false;clearInterval(state.timer);clearInterval(state.loop);state.timer=null;state.loop=null;
+  $('runner').classList.remove('running');$('chaser').classList.remove('running');$('submitBtn').disabled=true;$('hintBtn').disabled=true;$('answerInput').disabled=true;
+}
+function winRound(){
+  if(state.ended)return;state.ended=true;stopMotion();state.progress=100;state.trophies+=1;save();updateStats();
+  $('resultTitle').textContent='胜利到达终点！';$('resultText').textContent='你赢得了 1 个奖杯。只能进入下一局，不能重新开始本局。';$('resultOverlay').style.display='flex';
+}
+function failRound(reason){
+  if(state.ended)return;state.ended=true;stopMotion();$('message').innerHTML=`<span class="feedback-bad">${reason}</span>`;showEscape();
+}
+function showEscape(){
+  const items=[...WORDS].sort(()=>Math.random()-.5).slice(0,5);$('escapeList').innerHTML='';
+  items.forEach((w,i)=>{$('escapeList').insertAdjacentHTML('beforeend',`<label>${i+1}. <strong>${w.en}</strong></label><input data-answer="${w.zh.join('|')}" placeholder="中文意思" />`)});
+  $('escapeOverlay').style.display='flex';
+}
+function submitEscape(){
+  const inputs=[...$('escapeList').querySelectorAll('input')];
+  const ok=inputs.every(inp=>inp.dataset.answer.split('|').some(z=>normalize(inp.value).includes(normalize(z))));
+  $('escapeOverlay').style.display='none';$('resultTitle').textContent=ok?'成功逃脱！':'逃脱失败';
+  $('resultText').textContent=ok?'你按顺序写对了 5 个单词。无论是否逃脱，都要进入下一局。':'答案没有全部正确，但游戏仍会进入下一局。';$('resultOverlay').style.display='flex';
+}
+function nextRound(){
+  $('resultOverlay').style.display='none';state.round++;state.ended=false;state.running=false;save();setBackground();
+  $('startBtn').disabled=false;$('wordText').textContent='准备开始';$('hintText').textContent='';$('message').textContent=`点击“开始跑”开始第 ${state.round} 局。`;
+  state.time=120;state.speed=4;state.correct=0;state.progress=0;state.chaserProgress=0;state.target=5;updateStats();
+}
+$('startBtn').onclick=startRound;$('submitBtn').onclick=submitAnswer;$('hintBtn').onclick=()=>{if(state.current)$('hintText').textContent='提示：'+state.current.zh[0]};
+$('answerInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitAnswer()});$('escapeSubmit').onclick=submitEscape;$('nextRoundBtn').onclick=nextRound;
+renderCharacters();renderSkins();setBackground();updateStats();save();
+
+// FINAL_SKIN_RULE
+// 火柴人免费，其他所有皮肤均需5个奖杯兑换
+function enforceFinalSkinRule(){
+    if(typeof skins !== 'undefined'){
+        skins.forEach((skin,index)=>{
+            if(index===0){
+                skin.unlocked = true;
+                skin.cost = 0;
+            }else{
+                if(!skin.purchased){
+                    skin.unlocked = false;
+                }
+                skin.cost = 5;
+            }
+        });
+    }
+}
+
+
+/* FINAL VERSION:
+   Stickman only is free.
+   All other skins: locked + 5 trophies each.
+*/
+</script>
+
+<script>
+// FINAL VERSION SKIN RULE
+// Only stickman is free. All other skins require 5 trophies.
+(function(){
+    const KEY = "wordRunnerSkinData";
+    function forceSkinRule(){
+        if (window.skins && Array.isArray(window.skins)) {
+            window.skins.forEach((skin, index)=>{
+                if(index === 0){
+                    skin.unlocked = true;
+                    skin.cost = 0;
+                }else{
+                    skin.unlocked = false;
+                    skin.cost = 5;
+                }
+            });
+        }
+    }
+    window.addEventListener("load", forceSkinRule);
+})();
+</script>
+
+</body>
+</html>
